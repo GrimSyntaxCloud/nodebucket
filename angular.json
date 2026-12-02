@@ -13,6 +13,7 @@
         "build": {
           "builder": "@angular/build:application",
           "options": {
+            "security": { "autoCsp": true },
             "outputPath": {
               "base": "dist/nodebucket",
               "browser": ""

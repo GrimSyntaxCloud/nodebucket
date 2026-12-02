@@ -8,6 +8,8 @@ function createApp({ rateLimitMax = 120 } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+    res.setHeader('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('X-Frame-Options', 'DENY');
@@ -23,6 +25,12 @@ function createApp({ rateLimitMax = 120 } = {}) {
     windowMs: 60000, limit: rateLimitMax, keyGenerator: () => 'shared-demo',
     standardHeaders: 'draft-8', legacyHeaders: false,
     message: { err: 'The demo is busy. Please try again in a minute.' },
+  }));
+  app.use('/api/employees', rateLimit({
+    windowMs: 60000, limit: 30, keyGenerator: () => 'demo-board-writes',
+    skip: req => !['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method),
+    standardHeaders: 'draft-8', legacyHeaders: false,
+    message: { err: 'The demo board is busy. Wait a minute before saving another change.' },
   }));
   app.use('/api', (req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
