@@ -14,11 +14,12 @@ before(async () => {
   await connectDatabase(mongo.getUri());
   // Azure creates this explicitly through Bicep. Tests use a local MongoDB.
   await mongoose.connection.db.createCollection('employees');
+});
+beforeEach(async () => {
+  if (server) await new Promise(resolve => server.close(resolve));
   server = createApp({ rateLimitMax: 1000 }).listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   base = `http://127.0.0.1:${server.address().port}`;
-});
-beforeEach(async () => {
   await Employee.deleteMany({});
   await seedDemo();
 });
@@ -195,4 +196,13 @@ test('96-hour expiry survives task moves, protects seed data, and invalidates st
   assert.equal(expired.jsonBody.todo[0].isDemo, true);
   assert.equal((await handleTasks('PUT', '/employees/1007/tasks', { version: moved.jsonBody.__v, todo: moved.jsonBody.todo, done: moved.jsonBody.done }, time + RETENTION_MS)).status, 409);
   assert.deepEqual(await cleanup(Employee.collection, time + RETENTION_MS), { boardsCleaned: 0 });
+});
+
+test('board write-specific limit allows 30 attempts, then blocks writes but not reads', async () => {
+  for (let i = 0; i < 30; i++) assert.equal((await request(tasksUrl, 'POST', { text: '' })).status, 400);
+  assert.equal((await request(tasksUrl, 'POST', { text: '' })).status, 429);
+  const read = await fetch(base + tasksUrl);
+  assert.equal(read.status, 200);
+  assert.equal(read.headers.get('content-security-policy'), "frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
+  assert.equal(read.headers.get('strict-transport-security'), 'max-age=31536000');
 });
