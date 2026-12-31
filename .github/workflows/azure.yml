@@ -38,8 +38,14 @@ jobs:
       - name: Compile infrastructure template
         run: az bicep build --file infra/main.bicep --outfile /tmp/nodebucket-arm.json
       - run: npm run package
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: nodebucket
           path: nodebucket.zip
           retention-days: 3
+      - name: Verify uploaded package
+        uses: actions/download-artifact@v8
+        with:
+          name: nodebucket
+          path: verified-artifact
+      - run: cmp nodebucket.zip verified-artifact/nodebucket.zip && unzip -tq verified-artifact/nodebucket.zip
